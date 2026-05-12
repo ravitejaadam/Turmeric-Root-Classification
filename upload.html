@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload & Prediction | Raw Turmeric Roots Quality Detection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="brand">
+        <div class="logo-mark">RT</div>
+        <div>
+          <h1>Raw Turmeric Roots Quality Detection</h1>
+          <p class="tagline">Smart quality assessment for turmeric roots using image analysis.</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/">Home</a>
+        <a href="#upload">Upload</a>
+        <a href="#results">Results</a>
+        <a href="#about">About</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="analysis-workspace" id="upload">
+        <section class="upload-section">
+          <div class="section-heading">
+            <p class="section-label">Upload</p>
+            <h3>Submit a turmeric image</h3>
+          </div>
+
+          <div class="upload-card fade-in">
+            <div class="upload-dropzone" id="dropzone">
+              <div class="upload-content" id="uploadContent">
+                <div class="upload-icon">📤</div>
+                <h4>Drag & Drop your image here</h4>
+                <p>or select a turmeric image from your device.</p>
+                <button class="button secondary" id="selectButton">Choose Image</button>
+              </div>
+
+              <div class="preview-overlay" id="previewBox">
+                <div class="preview-actions">
+                  <span class="preview-label">Image Preview</span>
+                  <button class="button secondary remove-button" id="removeButton" type="button" title="Remove image">🗑️</button>
+                </div>
+                <img id="previewImage" alt="Uploaded turmeric preview" />
+              </div>
+              <input type="file" id="fileInput" accept="image/*" hidden />
+            </div>
+            <button class="button primary full-width" id="analyzeButton">Analyze</button>
+          </div>
+        </section>
+
+        <section class="results-section hidden" id="results">
+          <div class="section-heading">
+            <p class="section-label">Results</p>
+            <h3>Quality prediction</h3>
+          </div>
+
+          <div class="results-content results-content--detail">
+            <div class="result-showcase" id="resultShowcase" aria-live="polite">
+              <div class="result-card result-card--detail" id="resultCard">
+                <div class="result-skeleton-grid">
+                  <div class="skeleton skeleton-title"></div>
+                  <div class="skeleton skeleton-text"></div>
+                  <div class="skeleton skeleton-badge"></div>
+                  <div class="skeleton skeleton-tiles">
+                    <span class="skeleton skeleton-tile"></span>
+                    <span class="skeleton skeleton-tile"></span>
+                    <span class="skeleton skeleton-tile"></span>
+                    <span class="skeleton skeleton-tile"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="about-panel" id="about">
+          <div class="panel-header">
+            <p class="section-label">About the Project</p>
+            <h3>Why raw turmeric quality matters</h3>
+          </div>
+          <p>This web demo simulates a machine-assisted inspection workflow that helps evaluate turmeric root condition and guide better purchasing decisions. The interface is built for simplicity, clarity, and mobile-friendly use.</p>
+        </section>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Raw Turmeric Roots Quality Detection is a demo interface for assessing turmeric root condition with clean visuals, responsive layout, and smooth micro-interactions.</p>
+      <small>Built with HTML, CSS, and JavaScript.</small>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
