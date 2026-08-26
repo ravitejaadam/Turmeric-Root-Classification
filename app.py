@@ -1,8 +1,8 @@
 """
 Flask Backend for Turmeric Quality Classification
 ====================================================
-- Loads .keras model (MobileNet-based)
-- Handles image preprocessing (160x160, RGB)
+- Loads the trained .keras MobileNet model
+- Handles image preprocessing (224x224, RGB, ImageNet-compatible)
 - Provides /health and /predict endpoints
 - Includes CORS and comprehensive error handling
 """
@@ -10,6 +10,8 @@ Flask Backend for Turmeric Quality Classification
 import os
 import sys
 import logging
+import math
+import inspect
 import requests
 from bs4 import BeautifulSoup
 from flask import Flask, request, jsonify, send_from_directory
@@ -17,6 +19,24 @@ from flask_cors import CORS
 import numpy as np
 from PIL import Image
 import tensorflow as tf
+from dotenv import load_dotenv
+
+# Compatibility for older serialized Keras initializers.
+try:
+    import keras
+    from keras.initializers import GlorotUniform as _LegacyGlorotUniform
+    _legacy_glorot_init = _LegacyGlorotUniform.__init__
+    if 'input_axes' not in inspect.signature(_legacy_glorot_init).parameters:
+        def _compat_glorot_init(self, seed=None, *args, input_axes=None, output_axes=None, **kwargs):
+            return _legacy_glorot_init(self, seed=seed, *args, **kwargs)
+        _LegacyGlorotUniform.__init__ = _compat_glorot_init
+        tf.keras.initializers.GlorotUniform.__init__ = _compat_glorot_init
+        keras.initializers.GlorotUniform.__init__ = _compat_glorot_init
+except Exception:
+    pass
+
+# Load environment variables from .env
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
 
 # ============================================================
 # CONFIGURATION
@@ -27,8 +47,9 @@ app = Flask(__name__, static_folder=None)
 CORS(app, resources={r"/*": {"origins": "*"}})
 
 # Model and image settings
-MODEL_PATH = os.path.join(os.path.dirname(__file__), 'mobilenet_model.keras')
-IMAGE_SIZE = (160, 160)  # MobileNet expected input size
+MODEL_FILENAME = 'turmeric_mobilenet_final.keras'
+MODEL_PATH = os.path.join(os.path.dirname(__file__), MODEL_FILENAME)
+IMAGE_SIZE = (224, 224)  # MobileNet expected input size for the new trained model
 CLASS_LABELS = {
     0: 'Kadapa Halad (Grade A)',
     1: 'Kadapa Kani (Grade B)',
@@ -69,6 +90,13 @@ SUBTYPE_MAPPING = {
     'Kani': 'Broken/Other Turmeric'
 }
 
+# Subtype to market category mapping
+SUBTYPE_CATEGORY = {
+    'Halad': 'Finger',
+    'Gatta': 'Bulb',
+    'Kani': 'Other'
+}
+
 # Region mapping for market locations
 REGION_MAPPING = {
     'Kadapa': 'Kadapa, Andhra Pradesh',
@@ -81,6 +109,38 @@ GRADE_MULTIPLIERS = {
     'B': 1.00,       # Normal for Grade B
     'C': 0.92        # -8% for Grade C
 }
+
+# ============================================================
+# LOCAL MARKET DATABASE (coordinates + base prices per quintal)
+# ============================================================
+MARKET_DATABASE = {
+    "Salem": {
+        "lat": 11.6643, "lng": 78.1460,
+        "state": "Tamil Nadu",
+        "base_prices": {"Finger": 18500, "Bulb": 17000, "Other": 16000}
+    },
+    "Erode": {
+        "lat": 11.3410, "lng": 77.7172,
+        "state": "Tamil Nadu",
+        "base_prices": {"Finger": 19000, "Bulb": 17500, "Other": 16500}
+    },
+    "Nizamabad": {
+        "lat": 18.6725, "lng": 78.0940,
+        "state": "Telangana",
+        "base_prices": {"Finger": 17800, "Bulb": 16500, "Other": 15500}
+    },
+    "Kadapa": {
+        "lat": 14.4674, "lng": 78.8241,
+        "state": "Andhra Pradesh",
+        "base_prices": {"Finger": 17500, "Bulb": 16200, "Other": 15200}
+    }
+}
+
+# Transportation cost: ₹ per km per quintal
+TRANSPORT_RATE = 2.5
+
+# OpenRouteService API key from .env
+ORS_API_KEY = os.environ.get('ORS_API_KEY', '')
 
 # ============================================================
 # MARKET PRICE SCRAPING FUNCTIONS
@@ -313,12 +373,26 @@ model_loaded = False
 def load_model():
     """Load the Keras model with error handling."""
     global model, model_loaded
+
+    try:
+        import keras
+        from keras.initializers import GlorotUniform as _LegacyGlorotUniform
+        _legacy_glorot_init = _LegacyGlorotUniform.__init__
+        if 'input_axes' not in inspect.signature(_legacy_glorot_init).parameters:
+            def _compat_glorot_init(self, seed=None, *args, input_axes=None, output_axes=None, **kwargs):
+                return _legacy_glorot_init(self, seed=seed, *args, **kwargs)
+            _LegacyGlorotUniform.__init__ = _compat_glorot_init
+            tf.keras.initializers.GlorotUniform.__init__ = _compat_glorot_init
+            keras.initializers.GlorotUniform.__init__ = _compat_glorot_init
+    except Exception:
+        pass
     
     logger.info("=" * 60)
     logger.info("ATTEMPTING TO LOAD MODEL")
     logger.info("=" * 60)
     logger.info(f"Model path: {MODEL_PATH}")
     logger.info(f"File exists: {os.path.exists(MODEL_PATH)}")
+    logger.info(f"Loaded turmeric model: {MODEL_FILENAME}")
     
     if not os.path.exists(MODEL_PATH):
         logger.error(f"MODEL FILE NOT FOUND: {MODEL_PATH}")
@@ -362,20 +436,13 @@ def load_model():
 # ============================================================
 def preprocess_image(image_file):
     """
-    Preprocess image for model prediction.
+    Preprocess image for the trained MobileNet classifier.
     
-    The model has BUILT-IN preprocessing layers (true_divide + subtract)
-    inside its MobileNetV2 block, so we only need to:
-    1. Open image with PIL
-    2. Convert to RGB (handle grayscale/RGBA)
-    3. Resize to 160x160
-    4. Convert to float32 numpy array (keep 0-255 range)
-    5. Add batch dimension (1, 160, 160, 3)
-    
-    NOTE: Do NOT manually rescale to [-1, 1] — the model handles that internally.
-    
-    Returns:
-        numpy array of shape (1, 160, 160, 3) with values in [0, 255]
+    The new model was trained with:
+    - MobileNet base
+    - ImageNet pretrained weights
+    - 224x224 input size
+    - tf.keras.applications.mobilenet.preprocess_input
     """
     logger.info("=" * 60)
     logger.info("PREPROCESSING IMAGE")
@@ -391,17 +458,17 @@ def preprocess_image(image_file):
             logger.info(f"Converting from {img.mode} to RGB")
             img = img.convert('RGB')
         
-        # Resize to 160x160
+        # Resize to the trained input size: 224x224
         img = img.resize(IMAGE_SIZE, Image.Resampling.LANCZOS)
         logger.info(f"Resized to: {img.size}")
         
-        # Convert to numpy array — keep raw 0-255 values
-        # The model's built-in preprocessing layers will handle normalization
+        # Convert to float32 and apply the MobileNet preprocessing used during training
         img_array = np.array(img, dtype=np.float32)
+        img_array = tf.keras.applications.mobilenet.preprocess_input(img_array)
         logger.info(f"Array shape: {img_array.shape}, dtype: {img_array.dtype}")
         logger.info(f"Value range: [{img_array.min()}, {img_array.max()}]")
         
-        # Add batch dimension: (160, 160, 3) -> (1, 160, 160, 3)
+        # Add batch dimension: (224, 224, 3) -> (1, 224, 224, 3)
         img_array = np.expand_dims(img_array, axis=0)
         logger.info(f"Final input shape: {img_array.shape}")
         
@@ -458,18 +525,22 @@ def make_prediction(preprocessed_image):
         quality_label = CLASS_LABELS.get(predicted_class, f"Unknown Class {predicted_class}")
         logger.info(f"Quality label: {quality_label}")
         
-        # Get market pricing data
-        logger.info("Fetching market pricing data...")
-        pricing_data = get_market_pricing_data(predicted_class)
+        # Get class mapping info for market analysis (but don't include pricing in predict response)
+        class_info = CLASS_MAPPING.get(predicted_class, {})
+        subtype_raw = class_info.get('subtype', 'Halad')
+        grade_letter = class_info.get('grade', 'B')
         
-        # Return formatted result with pricing
+        # Return formatted result WITHOUT pricing (pricing is now in /api/market-analysis)
         return {
             'predicted_class': predicted_class,
             'quality': quality_label,
             'confidence': round(confidence * 100, 2),
             'all_probabilities': prediction[0].tolist() if len(prediction.shape) > 1 else prediction.tolist(),
             'grade': GRADE_MAP.get(predicted_class, 'average'),
-            'pricing': pricing_data
+            'subtype': subtype_raw,
+            'subtype_display': SUBTYPE_MAPPING.get(subtype_raw, subtype_raw),
+            'subtype_category': SUBTYPE_CATEGORY.get(subtype_raw, 'Finger'),
+            'grade_letter': grade_letter
         }
         
     except Exception as e:
@@ -598,14 +669,202 @@ def api_info():
     """API info endpoint."""
     return jsonify({
         'service': 'Turmeric Quality Classification API',
-        'version': '1.0',
+        'version': '2.0',
         'endpoints': {
             'health': '/health',
             'predict': '/predict (POST)',
+            'market_analysis': '/api/market-analysis (POST)',
             'frontend': '/ (index.html)',
             'upload_page': '/upload (upload.html)'
         }
     })
+
+
+# ============================================================
+# MARKET ANALYSIS API — Transportation-Aware Pricing
+# ============================================================
+
+def geocode_city(city_name):
+    """Geocode a city name to lat/lng using OpenRouteService."""
+    if not ORS_API_KEY:
+        raise ValueError("ORS_API_KEY not configured in .env")
+    
+    url = "https://api.openrouteservice.org/geocode/search"
+    headers = {
+        'Authorization': ORS_API_KEY
+    }
+    params = {
+        'text': f"{city_name}, India",
+        'boundary.country': 'IND',
+        'size': 1
+    }
+    
+    logger.info(f"Geocoding request for: {city_name}")
+    resp = requests.get(url, headers=headers, params=params, timeout=10)
+    
+    if resp.status_code == 403:
+        logger.error("ORS Geocoding 403 Forbidden: Check API key and Authorization header format.")
+        raise ValueError("Location service access denied. Please check API configuration.")
+    
+    resp.raise_for_status()
+    data = resp.json()
+    
+    features = data.get('features', [])
+    if not features:
+        return None
+    
+    coords = features[0]['geometry']['coordinates']  # [lng, lat]
+    label = features[0]['properties'].get('label', city_name)
+    return {'lat': coords[1], 'lng': coords[0], 'label': label}
+
+
+def haversine_distance(lat1, lng1, lat2, lng2):
+    """Calculate straight-line distance in km between two points."""
+    R = 6371  # Earth radius in km
+    dlat = math.radians(lat2 - lat1)
+    dlng = math.radians(lng2 - lng1)
+    a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlng / 2) ** 2
+    c = 2 * math.asin(math.sqrt(a))
+    return R * c
+
+
+def get_road_distance(origin_lng, origin_lat, dest_lng, dest_lat):
+    """Get road distance in km using OpenRouteService directions API."""
+    if not ORS_API_KEY:
+        return None
+    
+    url = "https://api.openrouteservice.org/v2/directions/driving-car"
+    headers = {
+        'Authorization': ORS_API_KEY,
+        'Content-Type': 'application/json'
+    }
+    body = {
+        'coordinates': [
+            [origin_lng, origin_lat],
+            [dest_lng, dest_lat]
+        ]
+    }
+    
+    try:
+        resp = requests.post(url, json=body, headers=headers, timeout=15)
+        
+        if resp.status_code == 403:
+            logger.error("ORS Directions 403 Forbidden: Check API key and Authorization header format.")
+            return None
+            
+        resp.raise_for_status()
+        data = resp.json()
+        routes = data.get('routes', [])
+        if routes:
+            distance_m = routes[0]['summary']['distance']
+            return round(distance_m / 1000, 1)  # Convert to km
+    except Exception as e:
+        logger.warning(f"ORS road distance failed: {e}")
+    
+    return None
+
+
+@app.route('/api/market-analysis', methods=['POST'])
+def market_analysis():
+    """Calculate transportation-aware market pricing.
+    
+    Expects JSON: { subtype_category, grade_letter, user_city }
+    Returns: market rows with distances and delivered prices.
+    """
+    try:
+        payload = request.get_json()
+        if not payload:
+            return jsonify({'error': 'Request body is required'}), 400
+        
+        subtype_category = payload.get('subtype_category', 'Finger')
+        grade_letter = payload.get('grade_letter', 'B')
+        user_city = payload.get('user_city', '').strip()
+        
+        if not user_city:
+            return jsonify({'error': 'Please enter a city name'}), 400
+        
+        # Step 1: Geocode user city
+        logger.info(f"Geocoding city: {user_city}")
+        user_coords = geocode_city(user_city)
+        if not user_coords:
+            return jsonify({'error': f'City "{user_city}" not found. Please check the spelling and try again.'}), 400
+        
+        logger.info(f"User city resolved: {user_coords['label']} ({user_coords['lat']}, {user_coords['lng']})")
+        
+        # Step 2: Calculate distances and prices for each market
+        grade_mult = GRADE_MULTIPLIERS.get(grade_letter, 1.0)
+        market_rows = []
+        
+        for market_name, market_info in MARKET_DATABASE.items():
+            base_price = market_info['base_prices'].get(subtype_category, 17000)
+            adjusted_base = round(base_price * grade_mult)
+            
+            # Try road distance, fallback to haversine × 1.3 (road factor)
+            road_dist = get_road_distance(
+                market_info['lng'], market_info['lat'],
+                user_coords['lng'], user_coords['lat']
+            )
+            
+            if road_dist is not None:
+                distance_km = road_dist
+                distance_type = 'road'
+            else:
+                straight = haversine_distance(
+                    market_info['lat'], market_info['lng'],
+                    user_coords['lat'], user_coords['lng']
+                )
+                distance_km = round(straight * 1.3, 1)  # Approximate road distance
+                distance_type = 'estimated'
+            
+            transport_cost_kg = round((distance_km * TRANSPORT_RATE) / 100, 2)
+            base_price_kg = round(adjusted_base / 100, 2)
+            final_price_kg = round(base_price_kg + transport_cost_kg, 2)
+            
+            market_rows.append({
+                'market_name': market_name,
+                'state': market_info['state'],
+                'subtype_category': subtype_category,
+                'base_price': base_price_kg,
+                'distance_km': distance_km,
+                'distance_type': distance_type,
+                'transport_cost': transport_cost_kg,
+                'final_price': final_price_kg
+            })
+        
+        # Step 3: Identify best price and nearest market
+        if market_rows:
+            min_price = min(r['final_price'] for r in market_rows)
+            min_distance = min(r['distance_km'] for r in market_rows)
+            
+            for row in market_rows:
+                row['is_best_price'] = (row['final_price'] == min_price)
+                row['is_nearest'] = (row['distance_km'] == min_distance)
+        
+        logger.info(f"Market analysis complete: {len(market_rows)} markets for {user_coords['label']}")
+        
+        return jsonify({
+            'status': 'success',
+            'user_city': user_coords['label'],
+            'user_lat': user_coords['lat'],
+            'user_lng': user_coords['lng'],
+            'subtype_category': subtype_category,
+            'grade_letter': grade_letter,
+            'transport_rate': TRANSPORT_RATE,
+            'markets': market_rows
+        })
+        
+    except ValueError as ve:
+        logger.error(f"Market analysis config error: {ve}")
+        return jsonify({'error': str(ve)}), 500
+    except requests.exceptions.ConnectionError:
+        logger.error("Market analysis: No internet connection")
+        return jsonify({'error': 'Network error — please check your internet connection'}), 502
+    except requests.exceptions.Timeout:
+        logger.error("Market analysis: API timeout")
+        return jsonify({'error': 'Distance service timed out — please try again'}), 504
+    except Exception as e:
+        logger.error(f"Market analysis error: {e}")
+        return jsonify({'error': f'Market analysis failed: {str(e)}'}), 500
 
 
 @app.route('/style.css')
@@ -626,6 +885,21 @@ def serve_assets(filename):
 # ============================================================
 # APP INITIALIZATION
 # ============================================================
+
+def get_available_port(start_port=5000, end_port=5010):
+    """Find an available local port between start_port and end_port."""
+    import socket
+
+    for port in range(start_port, end_port + 1):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(('127.0.0.1', port))
+                return port
+            except OSError:
+                continue
+    return None
+
 if __name__ == '__main__':
     logger.info("=" * 60)
     logger.info("STARTING FLASK SERVER")
@@ -639,6 +913,11 @@ if __name__ == '__main__':
     else:
         logger.warning("[WARN] Model NOT loaded on startup - will be loaded on first request")
     
-    # Run the app
-    logger.info("Starting Flask server on http://127.0.0.1:5000")
-    app.run(host='0.0.0.0', port=5000, debug=True, threaded=True)
+    selected_port = get_available_port(5000, 5010)
+    if selected_port is None:
+        logger.error("No available local port found between 5000 and 5010. Exiting.")
+        sys.exit(1)
+
+    server_url = f"http://127.0.0.1:{selected_port}"
+    logger.info(f"Starting Flask server on {server_url}")
+    app.run(host='127.0.0.1', port=selected_port, debug=True, threaded=True)

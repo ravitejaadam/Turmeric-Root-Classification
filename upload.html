@@ -3,69 +3,101 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Upload & Prediction | Raw Turmeric Roots Quality Detection</title>
+  <title>Prediction Dashboard | TurmeriScan AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <!-- Chart.js for Market Analysis Chart removed -->
 </head>
 <body>
+  <!-- Animated Background Elements -->
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
   <div class="page-shell">
-    <header class="site-header">
+    <header class="site-header glass-panel">
       <div class="brand">
-        <div class="logo-mark">RT</div>
-        <div>
-          <h1>Raw Turmeric Roots Quality Detection</h1>
-          <p class="tagline">Smart quality assessment for turmeric roots using image analysis.</p>
+        <div class="logo-mark">TS</div>
+        <div class="brand-text">
+          <h1>TurmeriScan AI</h1>
+          <p class="tagline">AI-Powered Turmeric Classification</p>
         </div>
       </div>
       <nav class="nav-links">
         <a href="/">Home</a>
-        <a href="#upload">Upload</a>
-        <a href="#results">Results</a>
-        <a href="#about">About</a>
+        <a href="#upload" class="active">Predict</a>
+        <a href="#marketAnalysis">Market Analysis</a>
+        <a href="/#about">About</a>
       </nav>
     </header>
 
-    <main>
-      <section class="analysis-workspace" id="upload">
-        <section class="upload-section">
-          <div class="section-heading">
-            <p class="section-label">Upload</p>
-            <h3>Submit a turmeric image</h3>
+    <main class="dashboard-layout">
+      <!-- Top Row: Upload & Results -->
+      <div class="dashboard-top-row">
+        
+        <!-- Upload Section -->
+        <section class="dashboard-panel upload-section glass-panel" id="upload">
+          <div class="panel-header">
+            <span class="eyebrow">Input</span>
+            <h3>Submit Turmeric Image</h3>
           </div>
 
-          <div class="upload-card fade-in">
+          <div class="upload-card">
             <div class="upload-dropzone" id="dropzone">
               <div class="upload-content" id="uploadContent">
                 <div class="upload-icon">📤</div>
-                <h4>Drag & Drop your image here</h4>
-                <p>or select a turmeric image from your device.</p>
-                <button class="button secondary" id="selectButton">Choose Image</button>
+                <h4>Drag & Drop image here</h4>
+                <p>or use your mobile camera for live detection.</p>
+                <div class="upload-actions">
+                  <button class="button secondary" id="selectButton">Choose Image</button>
+                  <button class="button secondary" id="openCameraButton">Open Camera</button>
+                </div>
               </div>
 
-              <div class="preview-overlay" id="previewBox">
+              <!-- Camera Preview Overlay -->
+              <div class="camera-overlay glass-panel" id="cameraBox">
+                <div class="preview-actions">
+                  <span class="preview-label" id="cameraStatus">Connecting...</span>
+                  <select id="cameraSelect" class="camera-select hidden"></select>
+                  <button class="icon-button remove-button" id="closeCameraButton" type="button" title="Close camera">✕</button>
+                </div>
+                <div class="video-container">
+                  <video id="cameraVideo" autoplay playsinline></video>
+                </div>
+                <div class="camera-loading glass-panel" id="cameraLoading">
+                  <div class="shimmer-loader"></div>
+                  <span>Initializing AI Camera...</span>
+                </div>
+                <button class="capture-button" id="captureButton">
+                  <div class="capture-inner"></div>
+                </button>
+              </div>
+
+              <!-- Image Preview Overlay -->
+              <div class="preview-overlay glass-panel" id="previewBox">
                 <div class="preview-actions">
                   <span class="preview-label">Image Preview</span>
-                  <button class="button secondary remove-button" id="removeButton" type="button" title="Remove image">🗑️</button>
+                  <button class="icon-button remove-button" id="removeButton" type="button" title="Remove image">🗑️</button>
                 </div>
                 <img id="previewImage" alt="Uploaded turmeric preview" />
               </div>
               <input type="file" id="fileInput" accept="image/*" hidden />
             </div>
-            <button class="button primary full-width" id="analyzeButton">Analyze</button>
+            <button class="button primary full-width" id="analyzeButton">Run AI Analysis</button>
           </div>
         </section>
 
-        <section class="results-section hidden" id="results">
-          <div class="section-heading">
-            <p class="section-label">Results</p>
-            <h3>Quality prediction</h3>
+        <!-- Results Section -->
+        <section class="dashboard-panel results-section glass-panel hidden" id="results">
+          <div class="panel-header">
+            <span class="eyebrow">Output</span>
+            <h3>AI Prediction Results</h3>
           </div>
 
-          <div class="results-content results-content--detail">
+          <div class="results-content">
             <div class="result-showcase" id="resultShowcase" aria-live="polite">
-              <div class="result-card result-card--detail" id="resultCard">
+              <div class="result-card" id="resultCard">
                 <div class="result-skeleton-grid">
                   <div class="skeleton skeleton-title"></div>
                   <div class="skeleton skeleton-text"></div>
@@ -82,19 +114,85 @@
           </div>
         </section>
 
-        <section class="about-panel" id="about">
-          <div class="panel-header">
-            <p class="section-label">About the Project</p>
-            <h3>Why raw turmeric quality matters</h3>
+      </div> <!-- End Top Row -->
+
+      <!-- Bottom Row: Market Analysis Dashboard -->
+      <section class="dashboard-panel market-analysis-section glass-panel hidden" id="marketAnalysis">
+        <div class="panel-header market-header">
+          <div>
+            <span class="eyebrow">Market Intelligence</span>
+            <h3>Real-time Price Analysis</h3>
           </div>
-          <p>This web demo simulates a machine-assisted inspection workflow that helps evaluate turmeric root condition and guide better purchasing decisions. The interface is built for simplicity, clarity, and mobile-friendly use.</p>
-        </section>
+          <div class="market-city-row">
+            <div class="market-city-input-group">
+              <span class="market-city-icon" aria-hidden="true">📍</span>
+              <input type="text" id="cityInput" class="market-city-input glass-input" placeholder="Enter city (e.g. Pune, Mumbai)..." autocomplete="off" />
+            </div>
+            <button class="button primary market-calc-btn" id="calcPricesBtn" type="button">
+              <span class="btn-text">Calculate Prices</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="market-info-strip hidden" id="marketInfoStrip">
+          <span class="market-info-chip glow-chip" id="marketCityChip"></span>
+          <span class="market-info-chip glow-chip" id="marketSubtypeChip"></span>
+          <span class="market-info-chip glow-chip" id="marketGradeChip"></span>
+          <span class="market-info-chip glow-chip" id="marketRateChip"></span>
+        </div>
+
+        <div class="market-empty-state glass-panel" id="marketEmptyState" style="text-align: center; padding: 40px; margin-top: 24px;">
+          <div class="empty-icon" style="margin-bottom: 16px;">🏙️</div>
+          <h4 style="margin: 0 0 8px; font-size: 1.2rem;">Location Required</h4>
+          <p style="color: var(--text-muted); margin: 0; font-size: 0.95rem;">Enter your city to analyze transportation-aware market prices.</p>
+        </div>
+
+        <div class="market-loading hidden" id="marketLoading">
+          <div class="shimmer-loader-bar"></div>
+          <p>Calculating distances and fetching market prices...</p>
+        </div>
+
+        <div class="market-error hidden glass-panel" id="marketError">
+          <span class="market-error__icon">⚠️</span>
+          <p class="market-error__text" id="marketErrorText"></p>
+        </div>
+
+        <div class="market-dashboard-grid hidden" id="marketTableWrap">
+          
+          <!-- Table Section -->
+          <div class="market-table-container">
+            <table class="market-table" id="marketTable">
+              <thead>
+                <tr>
+                  <th>Market</th>
+                  <th>Base Price <small>(₹/kg)</small></th>
+                  <th>Distance <small>(km)</small></th>
+                  <th>Transport <small>(₹/kg)</small></th>
+                  <th>Delivered <small>(₹/kg)</small></th>
+                </tr>
+              </thead>
+              <tbody id="marketTableBody"></tbody>
+            </table>
+            <div class="market-legend" id="marketLegend">
+              <span class="market-legend-item"><span class="legend-dot legend-dot--best"></span> Best Value</span>
+              <span class="market-legend-item"><span class="legend-dot legend-dot--nearest"></span> Nearest</span>
+            </div>
+          </div>
+          
+        </div>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <p>Raw Turmeric Roots Quality Detection is a demo interface for assessing turmeric root condition with clean visuals, responsive layout, and smooth micro-interactions.</p>
-      <small>Built with HTML, CSS, and JavaScript.</small>
+    <footer class="site-footer glass-panel">
+      <div class="footer-content">
+        <div class="brand">
+          <div class="logo-mark logo-small">TS</div>
+          <span class="footer-brand-text">TurmeriScan AI</span>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <small>&copy; 2026 TurmeriScan AI Dashboard. Built for Modern Agriculture.</small>
+      </div>
     </footer>
   </div>
 

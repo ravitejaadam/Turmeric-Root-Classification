@@ -1,11 +1,11 @@
-# Turmeric Quality Detection - Complete Setup Guide
+# TurmeriScan AI - Complete Setup Guide
 
 ## Project Structure
 ```
 turmeric_2/
-├── app.py                 # Flask backend + static file server
-├── mobilenet_model.keras  # MobileNet classifier (6 classes)
-├── requirements.txt       # Python dependencies
+├── app.py                         # Flask backend + static file server
+├── turmeric_mobilenet_final.keras  # MobileNet classifier (6 classes)
+├── requirements.txt               # Python dependencies
 ├── index.html             # Home / landing page
 ├── upload.html            # Upload & prediction page
 ├── script.js              # Frontend JavaScript
@@ -44,7 +44,7 @@ Flask serves both the frontend pages and the prediction API from a single server
 3. User uploads/drags a turmeric image
 4. Frontend calls /health to verify model status
 5. Frontend POSTs image to /predict
-6. Flask preprocesses image (160x160, RGB, MobileNet scaling)
+6. Flask preprocesses image (224x224, RGB, MobileNet preprocess_input)
 7. Flask runs model.predict() → 6-class classification
 8. Flask returns {quality, confidence, grade}
 9. Frontend displays result with color-coded badge
@@ -80,8 +80,8 @@ Flask serves both the frontend pages and the prediction API from a single server
 {
   "status": "ok",
   "model_loaded": true,
-  "model_path": "mobilenet_model.keras",
-  "image_size": [160, 160],
+  "model_path": "turmeric_mobilenet_final.keras",
+  "image_size": [224, 224],
   "class_labels": {
     "0": "Kadapa Halad (Grade A)",
     "1": "Kadapa Kani (Grade B)",
@@ -113,9 +113,9 @@ Flask serves both the frontend pages and the prediction API from a single server
 
 ### Model Not Found
 ```
-MODEL FILE NOT FOUND: mobilenet_model.keras
+MODEL FILE NOT FOUND: turmeric_mobilenet_final.keras
 ```
-**Fix:** Ensure `mobilenet_model.keras` is in the same folder as `app.py`
+**Fix:** Ensure `turmeric_mobilenet_final.keras` is in the same folder as `app.py`
 
 ### CORS Errors
 If opening `upload.html` directly as a file, use the Flask server instead: `http://127.0.0.1:5000/upload`
@@ -124,8 +124,8 @@ If opening `upload.html` directly as a file, use the Flask server instead: `http
 The backend automatically handles:
 - Grayscale → RGB conversion
 - RGBA → RGB conversion
-- Resize to 160×160
-- MobileNet preprocessing (scale to [-1, 1])
+- Resize to 224×224
+- MobileNet preprocess_input (ImageNet-compatible)
 - Batch dimension addition
 
 ---

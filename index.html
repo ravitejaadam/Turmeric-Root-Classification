@@ -3,26 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Raw Turmeric Roots Quality Detection</title>
+  <title>TurmeriScan AI - AI-Powered Turmeric Quality Assessment</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Animated Background Elements -->
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
   <div class="page-shell">
-    <header class="site-header">
+    <header class="site-header glass-panel">
       <div class="brand">
-        <div class="logo-mark">RT</div>
-        <div>
-          <h1>Raw Turmeric Roots Quality Detection</h1>
-          <p class="tagline">Smart quality assessment for turmeric roots using image analysis.</p>
+        <div class="logo-mark">TS</div>
+        <div class="brand-text">
+          <h1>TurmeriScan AI</h1>
+          <p class="tagline">AI-Powered Turmeric Classification</p>
         </div>
       </div>
       <nav class="nav-links">
-        <a href="#home">Home</a>
-        <a href="upload.html">Upload</a>
-        <a href="upload.html#results">Results</a>
+        <a href="#home" class="active">Home</a>
+        <a href="upload.html">Predict</a>
+        <a href="upload.html#marketAnalysis">Market Analysis</a>
         <a href="#about">About</a>
       </nav>
     </header>
@@ -30,12 +34,15 @@
     <main>
       <section class="hero" id="home">
         <div class="hero-content fade-in">
-          <p class="eyebrow">Quality Detection</p>
-          <h2>Analyze Raw Turmeric Root Quality Instantly</h2>
-          <p>Upload an image of turmeric and get an instant AI-assisted quality classification with rich variety details. Designed for farmers, traders, and quality inspectors.</p>
-          <a class="hero-btn" href="upload.html">Get Started</a>
+          <span class="eyebrow">Next-Gen Quality Detection</span>
+          <h2 class="hero-title">Analyze Raw Turmeric Root Quality <span class="gradient-text">Instantly</span></h2>
+          <p class="hero-desc">Experience our premium deep learning platform. Upload an image of turmeric and get an instant AI-assisted quality classification with rich variety details, designed for modern agriculture.</p>
+          <a class="button primary hero-btn" href="upload.html">
+            <span class="btn-text">Start Prediction</span>
+            <span class="btn-icon">→</span>
+          </a>
         </div>
-        <div class="hero-card fade-in delay-1">
+        <div class="hero-card glass-panel fade-in delay-1">
           <div class="hero-image-grid">
             <div class="hero-image-section">
               <div class="hero-image-slot has-image"><img src="assets/hero/1 (1).jpg" alt="Turmeric sample 1" /></div>
@@ -65,18 +72,26 @@
         </div>
       </section>
 
-      <section class="about-panel" id="about">
+      <section class="about-panel glass-panel fade-in delay-2" id="about">
         <div class="panel-header">
-          <p class="section-label">About the Project</p>
+          <span class="eyebrow">About the Platform</span>
           <h3>Why raw turmeric quality matters</h3>
         </div>
-        <p>This web demo simulates a machine-assisted inspection workflow that helps evaluate turmeric root condition and guide better purchasing decisions. The interface is built for simplicity, clarity, and mobile-friendly use.</p>
+        <p>This intelligent SaaS dashboard simulates a machine-assisted inspection workflow that helps evaluate turmeric root condition and guide better purchasing decisions. Built with cutting-edge AI for maximum accuracy and clarity.</p>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <p>Raw Turmeric Roots Quality Detection is a demo interface for assessing turmeric root condition with clean visuals, responsive layout, and smooth micro-interactions.</p>
-      <small>Built with HTML, CSS, and JavaScript.</small>
+    <footer class="site-footer glass-panel">
+      <div class="footer-content">
+        <div class="brand">
+          <div class="logo-mark logo-small">TS</div>
+          <span class="footer-brand-text">TurmeriScan AI</span>
+        </div>
+        <p class="footer-desc">An intelligent quality assessment platform leveraging machine learning to evaluate turmeric root quality with precision and reliability.</p>
+      </div>
+      <div class="footer-bottom">
+        <small>&copy; 2026 TurmeriScan AI Dashboard. AI-Powered Agriculture.</small>
+      </div>
     </footer>
   </div>
   <script src="script.js"></script>
